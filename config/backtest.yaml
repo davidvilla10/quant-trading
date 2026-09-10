@@ -1,0 +1,9 @@
+# Parametros de backtest y separacion estricta train/test.
+# El periodo de TEST no se mira hasta la Fase 4 (evaluacion final).
+initial_capital: 10000
+slippage_bps: 2.0
+commission: 0.35
+train_start: "2005-01-01"
+train_end: "2018-12-31"
+test_start: "2019-01-01"
+test_end: "2026-09-01"
