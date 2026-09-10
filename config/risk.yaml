@@ -1,0 +1,18 @@
+# Limites de riesgo (perfil conservador). Esto es "la ley".
+# El codigo NUNCA modifica estos valores en caliente. Cambiarlos = editar a mano.
+max_risk_per_trade_pct: 2.0     # % de equity arriesgado por operacion (si hay stop)
+max_position_pct: 20.0          # % maximo de equity en una sola posicion
+max_total_exposure_pct: 100.0   # sin apalancamiento
+max_sector_exposure_pct: 40.0
+max_positions: 4
+max_daily_loss_pct: 3.0         # kill switch intradia
+max_weekly_loss_pct: 6.0        # kill switch semanal
+max_drawdown_pct: 20.0          # kill switch por drawdown (tolerancia de David)
+allowed_symbols: [SPY, QQQ, IWM, XLK, TLT, GLD]
+sectors:
+  SPY: equity_broad
+  QQQ: equity_tech
+  IWM: equity_small
+  XLK: equity_tech
+  TLT: bonds
+  GLD: gold
