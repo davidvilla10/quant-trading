@@ -1,0 +1,20 @@
+# Núcleo de análisis de datos
+pandas
+numpy
+
+# Datos de mercado (inicio)
+yfinance
+
+# Gráficos
+matplotlib
+
+# Configuración y entorno
+python-dotenv
+pyyaml
+
+# Pruebas y calidad de código
+pytest
+ruff
+
+# Investigación exploratoria
+jupyterlab

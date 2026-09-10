@@ -1,0 +1,47 @@
+@'
+# ==== Secretos / credenciales (NUNCA subir) ====
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+credentials*.json
+config/*.local.*
+
+# ==== Datos de mercado (no versionar) ====
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# ==== Logs y salidas generadas ====
+logs/*
+!logs/.gitkeep
+reports/*.html
+reports/*.png
+reports/*.csv
+reports/*.pdf
+!reports/.gitkeep
+
+# ==== Python ====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.mypy_cache/
+.ruff_cache/
+
+# ==== Entornos virtuales (por si acaso) ====
+.venv/
+venv/
+env/
+
+# ==== IDE / OS / OneDrive ====
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+*.tmp
+'@ | Set-Content -Encoding utf8 .gitignore
