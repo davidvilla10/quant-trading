@@ -38,7 +38,7 @@ def main():
 
     df = mon.evaluate(eq)
     test = df.loc[TEs:TEe]
-    print(f"\nDias con alerta en TEST 2019-2026: {int(test['any_alert'].sum())} de {len(test)}")
+    print(f"\nTEST 2019-2026: {int(test['alert'].sum())} dias con ALERTA COMPUESTA (accionable) y {int(test['any_alert'].sum())} con alguna senal suelta, de {len(test)} dias")
     for col, name in [("alert_dd", "drawdown>max"), ("alert_vol", "vol anomala"),
                       ("alert_uw", "underwater record"), ("alert_ret", "racha mala")]:
         print(f"  {name:18}: {int(test[col].sum())} dias")
@@ -52,7 +52,7 @@ def main():
 
     fig, ax = plt.subplots(figsize=(11, 5))
     ax.plot(eq.index, eq, lw=1.0, label="Cartera C")
-    alert_idx = df.index[df["any_alert"].fillna(False)]
+    alert_idx = df.index[df["alert"].fillna(False)]
     ax.scatter(alert_idx, eq.reindex(alert_idx), s=6, color="tab:red", label="dia con alerta", zorder=3)
     ax.axvspan(pd.Timestamp(TEs), pd.Timestamp(TEe), alpha=0.06, color="green")
     ax.set_yscale("log"); ax.set_ylabel("Capital (log)"); ax.legend(); ax.grid(True, which="both", alpha=0.3)

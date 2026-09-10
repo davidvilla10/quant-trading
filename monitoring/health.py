@@ -4,6 +4,9 @@ Aprende la 'norma' del comportamiento en un periodo de referencia (train) y
 enciende alertas cuando el comportamiento reciente se sale de esa norma. Es
 puramente estadistico y determinista. NO decide operaciones ni es evidencia de
 que la estrategia funcione: es una herramienta de vigilancia.
+
+Calibracion (para evitar fatiga de alertas): la alerta COMPUESTA solo salta si el
+drawdown supera el maximo historico O coinciden >= 2 senales de aviso a la vez.
 """
 from __future__ import annotations
 
@@ -37,7 +40,7 @@ def _metrics(equity: pd.Series, window: int) -> pd.DataFrame:
 
 
 class HealthMonitor:
-    def __init__(self, window: int = 63, vol_k: float = 2.0):
+    def __init__(self, window: int = 63, vol_k: float = 3.0):
         self.window = window
         self.vol_k = vol_k
         self.ref = {}
@@ -64,6 +67,8 @@ class HealthMonitor:
         m["alert_uw"] = m["uw"] > self.ref["uw_max"]
         m["alert_ret"] = m["winret"] < self.ref["ret_p5"]
         m["any_alert"] = m[["alert_dd", "alert_vol", "alert_uw", "alert_ret"]].any(axis=1)
+        m["n_warn"] = m[["alert_vol", "alert_uw", "alert_ret"]].sum(axis=1).astype(int)
+        m["alert"] = m["alert_dd"] | (m["n_warn"] >= 2)   # alerta COMPUESTA (accionable)
         return m
 
     def status(self, equity: pd.Series) -> list:
