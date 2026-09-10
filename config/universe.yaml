@@ -1,0 +1,12 @@
+# Universo inicial: ETFs USA muy líquidos. Precios ajustados (splits + dividendos).
+tickers:
+  - SPY   # S&P 500
+  - QQQ   # Nasdaq 100
+  - IWM   # Russell 2000 (small caps)
+  - XLK   # Sector tecnología
+  - TLT   # Bonos del Tesoro (largo plazo)
+  - GLD   # Oro
+
+# Descargamos histórico amplio; la separación train/test se hará luego en la estrategia.
+start: "2005-01-01"
+end: "2026-09-01"
