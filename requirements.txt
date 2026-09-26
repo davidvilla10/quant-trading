@@ -18,3 +18,5 @@ ruff
 
 # Investigación exploratoria
 jupyterlab
+# Broker (Fase 8): API de Interactive Brokers
+ib_async
