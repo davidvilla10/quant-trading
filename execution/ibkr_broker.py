@@ -18,11 +18,12 @@ _STATUS_MAP = {
 
 class IBKRBroker(Broker):
     def __init__(self, host: str = "127.0.0.1", port: int = 7497, client_id: int = 1,
-                 readonly: bool = True, account: str | None = None):
+                 readonly: bool = True, account: str | None = None, exec_map: dict | None = None):
         from ib_async import IB          # import perezoso: solo se necesita en vivo
         self.ib = IB()
         self.host, self.port, self.client_id = host, port, client_id
         self.readonly, self.account = readonly, account
+        self.exec_map = exec_map or {}
         self._trades = {}                # orderRef (client_order_id) -> Trade
 
     # ---- conexion ----
@@ -51,11 +52,31 @@ class IBKRBroker(Broker):
         return {p.contract.symbol: float(p.position) for p in self.ib.positions()}
 
     # ---- ordenes (no usar en modo readonly) ----
-    def _contract(self, symbol: str):
+    def _contract(self, symbol: str, exchange: str = "SMART", currency: str = "USD"):
+        # Si el simbolo logico (p.ej. SPY) tiene UCITS mapeado, resolver por ISIN.
+        if symbol in self.exec_map:
+            spec = self.exec_map[symbol]
+            c, _ = self.contract_from_details(spec["isin"], spec.get("currency", "USD"))
+            return c
         from ib_async import Stock
-        c = Stock(symbol, "SMART", "USD")
+        c = Stock(symbol, exchange, currency)
         self.ib.qualifyContracts(c)
         return c
+
+    def contract_details(self, symbol: str, exchange: str = "SMART", currency: str = "USD") -> dict:
+        """Resuelve un simbolo y devuelve sus datos (lectura). conId=0 => no resuelto."""
+        from ib_async import Stock
+        c = Stock(symbol, exchange, currency)
+        try:
+            det = self.ib.reqContractDetails(c)
+        except Exception as e:
+            return {"symbol": symbol, "ok": False, "error": str(e)}
+        if not det:
+            return {"symbol": symbol, "ok": False, "error": "sin resultados"}
+        d = det[0].contract
+        return {"symbol": symbol, "ok": True, "conId": d.conId, "localSymbol": d.localSymbol,
+                "primaryExchange": d.primaryExchange, "currency": d.currency,
+                "longName": det[0].longName}
 
     def place_order(self, order: BrokerOrder) -> OrderStatus:
         from ib_async import MarketOrder, LimitOrder
@@ -69,6 +90,8 @@ class IBKRBroker(Broker):
         else:
             ibo = MarketOrder(order.side, order.quantity)
         ibo.orderRef = order.client_order_id
+        ibo.tif = "DAY"            # fijar TIF explicitamente (evita el preset que cancela)
+        ibo.outsideRth = False
         if self.account:
             ibo.account = self.account
         trade = self.ib.placeOrder(contract, ibo)
@@ -87,6 +110,34 @@ class IBKRBroker(Broker):
             status = "PARTIAL"
         return OrderStatus(coid, str(trade.order.orderId), status,
                            float(st.filled), float(st.avgFillPrice or 0.0), "")
+
+    def details_by_isin(self, isin: str, currency: str = "USD") -> dict:
+        """Resuelve un fondo por ISIN (autoritativo) probando varias bolsas UE.
+        Devuelve el contrato resuelto con su nombre para VERIFICAR (lectura)."""
+        from ib_async import Contract
+        for exch in ("LSEETF", "SMART", "IBIS", "AEB", "BVME"):
+            c = Contract(secType="STK", exchange=exch, currency=currency,
+                         secIdType="ISIN", secId=isin)
+            try:
+                det = self.ib.reqContractDetails(c)
+            except Exception:
+                det = None
+            if det:
+                d = det[0].contract
+                return {"ok": True, "isin": isin, "symbol": d.symbol, "conId": d.conId,
+                        "exchange": exch, "primaryExchange": d.primaryExchange,
+                        "currency": d.currency, "longName": det[0].longName}
+        return {"ok": False, "isin": isin, "error": "no resuelto (SMART/LSEETF/IBIS/AEB/BVME)"}
+
+    def contract_from_details(self, isin: str, currency: str = "USD"):
+        """Contrato cualificado (con conId) para operar, resuelto por ISIN."""
+        from ib_async import Contract
+        d = self.details_by_isin(isin, currency)
+        if not d["ok"]:
+            raise ValueError(f"ISIN no resuelto: {isin}")
+        c = Contract(secType="STK", conId=d["conId"], exchange="SMART", currency=d["currency"])
+        self.ib.qualifyContracts(c)
+        return c, d
 
     def get_open_client_order_ids(self) -> set:
         return set(self._trades.keys())

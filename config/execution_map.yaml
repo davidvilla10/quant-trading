@@ -1,0 +1,9 @@
+# Mapeo DATOS (ETF US, backtest) -> EJECUCION (UCITS europeos, operables UE).
+# Se identifican por ISIN (unico) y se VERIFICA el nombre al resolver. Nunca por ticker suelto.
+execution:
+  SPY: {isin: IE00B5BMR087, currency: USD}   # iShares Core S&P 500 UCITS (Acc)  [CSPX]
+  QQQ: {isin: IE00B53SZB19, currency: USD}   # iShares Nasdaq 100 UCITS (Acc)     [CNDX]
+  IWM: {isin: IE00BJZ2DD79, currency: USD}   # Xtrackers Russell 2000 UCITS (1C)  [XRS2]
+  XLK: {isin: IE00B3WJKG14, currency: USD}   # iShares S&P 500 IT Sector UCITS (Acc) [IUIT]
+  TLT: {isin: IE00BFM6TC58, currency: USD}   # iShares $ Treasury 20+yr UCITS (Acc) [DTLA]
+  GLD: {isin: IE00B4ND3602, currency: USD}   # iShares Physical Gold ETC          [SGLN]
