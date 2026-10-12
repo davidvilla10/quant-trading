@@ -49,7 +49,8 @@ class SimulatedBroker(Broker):
     posiciones y permite forzar rechazos / parciales / desconexion para tests."""
 
     def __init__(self, prices: dict, slippage_bps: float = 2.0, connected: bool = True,
-                 reject_symbols=None, partial_fill=None):
+                 reject_symbols=None, partial_fill=None, initial_cash: float = 10_000.0,
+                 commission: float = 0.0):
         self.prices = dict(prices)
         self.slip = slippage_bps / 1e4
         self._connected = connected
@@ -58,6 +59,8 @@ class SimulatedBroker(Broker):
         self.positions = {}
         self._orders = {}
         self._counter = 0
+        self.cash = float(initial_cash)
+        self.commission = float(commission)
 
     def connect(self) -> bool:
         self._connected = True
@@ -90,6 +93,8 @@ class SimulatedBroker(Broker):
         signed = qty if order.side == "BUY" else -qty
         exec_px = px * (1 + self.slip) if order.side == "BUY" else px * (1 - self.slip)
         self.positions[order.symbol] = self.positions.get(order.symbol, 0.0) + signed
+        self.cash -= signed * exec_px                      # compra resta caja; venta suma
+        self.cash -= self.commission                        # comision por operacion
         status = "FILLED" if frac >= 1.0 else ("PARTIAL" if frac > 0 else "REJECTED")
         st = OrderStatus(coid, boid, status, qty, exec_px, "")
         self._orders[coid] = st
@@ -100,6 +105,13 @@ class SimulatedBroker(Broker):
 
     def get_positions(self) -> dict:
         return dict(self.positions)
+
+    def net_liquidation(self) -> float:
+        return self.cash + sum(self.positions.get(x, 0.0) * self.prices.get(x, 0.0)
+                               for x in self.positions)
+
+    def account_summary(self) -> dict:
+        return {"NetLiquidation": self.net_liquidation(), "TotalCashValue": self.cash}
 
     def get_open_client_order_ids(self) -> set:
         return set(self._orders.keys())

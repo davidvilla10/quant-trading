@@ -24,6 +24,8 @@ def run_trade_pipeline(intents, portfolio_state, risk_engine, exec_engine,
             results.append(("REJECTED_BY_RISK", None))
             continue
         res = exec_engine.submit(coid, intent["symbol"], intent["side"],
-                                 decision.approved_quantity, intent.get("price"))
+                                 decision.approved_quantity,
+                                 intent.get("limit_price", intent.get("price")),
+                                 intent.get("order_type", "MKT"))
         results.append((decision.action, res))
     return results

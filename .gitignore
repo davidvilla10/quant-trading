@@ -45,3 +45,5 @@ Thumbs.db
 Desktop.ini
 *.tmp
 '@ | Set-Content -Encoding utf8 .gitignore
+# Carpeta de la app de escritorio
+Claude outputs/
