@@ -19,6 +19,7 @@ from observability.logbook import LogBook
 from live.daily_cycle import run_cycle
 from strategies.trend_ma import moving_average_filter
 from qtio import load_prices
+from monitoring.live_health import assess
 
 ROOT = Path(__file__).resolve().parent
 cfg = yaml.safe_load((ROOT / "config" / "backtest.yaml").read_text(encoding="utf-8"))
@@ -79,7 +80,8 @@ def main():
     prices, signals, asof = latest()
     cash, positions, peak = load_state()
     broker = SimulatedBroker(prices, slippage_bps=float(cfg["slippage_bps"]), initial_cash=cash,
-                             commission=float(cfg["commission"]))
+                             commission_min=float(cfg.get("commission_min", 0.0)),
+                             commission_bps=float(cfg.get("commission_bps", 0.0)))
     broker.positions = dict(positions)
     risk = RiskEngine.from_yaml(ROOT / "config" / "risk.yaml")
     lb = LogBook(path=str(ROOT / "logs" / "daily.jsonl"))
@@ -87,7 +89,8 @@ def main():
     print(f"\n=== CICLO DIARIO {asof} (broker SIMULADO) ===")
     print("Señales:", {s: int(signals[s]) for s in ALL6})
     results, equity, peak, kill = run_cycle(broker, risk, lb, prices, signals, 1.0 / len(ALL6), peak,
-                                            rebalance_band=float(cfg.get("rebalance_band", 0.08)))
+                                            rebalance_band=float(cfg.get("rebalance_band", 0.08)),
+                                            cycle_tag=str(asof))
     expo = sum(broker.positions.get(s, 0) * prices[s] for s in ALL6) / equity if equity else 0.0
     save_state(broker.cash, broker.get_positions(), peak)
 
@@ -96,6 +99,31 @@ def main():
     n_fill = sum(1 for _, r in results if _st(r) == "FILLED")
     append_track(asof, equity, peak, expo, kill, n_fill)
 
+    # Snapshot de cartera para la interfaz de escritorio (solo lectura de ficheros).
+    pos = broker.get_positions()
+    holdings = []
+    for sym in ALL6:
+        sh = float(pos.get(sym, 0.0)); val = sh * prices[sym]
+        holdings.append({"symbol": sym, "shares": round(sh, 4), "price": round(prices[sym], 2),
+                         "value": round(val, 2), "weight": round(val / equity, 4) if equity else 0.0,
+                         "signal": int(signals[sym])})
+    dd = round(1.0 - equity / peak, 4) if peak else 0.0
+    (ROOT / "logs" / "portfolio_snapshot.json").write_text(json.dumps({
+        "asof": str(asof), "updated": dt.datetime.now().isoformat(timespec="seconds"),
+        "equity": round(equity, 2), "cash": round(broker.cash, 2), "peak": round(peak, 2),
+        "drawdown": dd, "exposure": round(expo, 4), "kill_switch": bool(kill),
+        "n_fill": n_fill, "holdings": holdings}, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    # Monitor de salud: compara el track record real con la norma del backtest train.
+    try:
+        health = assess(ROOT)
+    except Exception as e:
+        health = {"state": "error", "note": f"{type(e).__name__}: {e}", "alerts": []}
+    (ROOT / "logs" / "health_status.json").write_text(
+        json.dumps({**health, "asof": str(asof),
+                    "checked": dt.datetime.now().isoformat(timespec="seconds")},
+                   indent=2, ensure_ascii=False), encoding="utf-8")
+
     print(f"\nEquity: {equity:,.2f}  (inicial {CAP:,.0f}, peak {peak:,.2f})  | kill switch: {kill}")
     print(f"Ordenes FILLED este ciclo: {n_fill}")
     for action, r in results:
@@ -103,6 +131,11 @@ def main():
     pos = {k: round(v, 4) for k, v in broker.get_positions().items() if abs(v) > 1e-9}
     print("Posiciones:", pos or "(a cero)")
     print(f"Exposicion bruta: {expo*100:.0f}%")
+    _emoji = {"ok": "OK", "warn": "AVISO", "alert": "ALERTA", "warming": "calentando", "error": "error"}
+    print(f"\nSalud: {_emoji.get(health.get('state'), health.get('state'))}"
+          + (f" - {health['note']}" if health.get('note') else ""))
+    for a in health.get("alerts", []):
+        print(f"   [{a['level']}] {a['metric']}: {a['message']}")
     print(f"\nRegistro anadido a {TRACK.name}")
 
 

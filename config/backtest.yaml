@@ -10,3 +10,8 @@ test_end: "2026-09-01"
 
 # Politica de rebalanceo del bucle en vivo (banda de tolerancia, en fraccion)
 rebalance_band: 0.08
+
+# Comision realista IBKR (estimacion para ETFs UCITS en LSE; editable):
+# comision por operacion = max(commission_min, commission_bps% * nominal)
+commission_min: 1.5    # minimo por operacion (USD aprox)
+commission_bps: 5.0    # 0,05% del nominal (IBKR tiered aprox)

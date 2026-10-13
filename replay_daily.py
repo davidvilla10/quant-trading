@@ -17,6 +17,7 @@ from execution.broker import SimulatedBroker
 from risk.engine import RiskEngine
 from observability.logbook import LogBook
 from live.daily_cycle import run_cycle
+from backtests.canonical import build_live_equity
 from strategies.trend_ma import moving_average_filter
 from qtio import load_prices
 
@@ -26,6 +27,7 @@ cfg = yaml.safe_load((ROOT / "config" / "backtest.yaml").read_text(encoding="utf
 RV = ["SPY", "QQQ", "IWM", "XLK"]; DIV = ["TLT", "GLD"]; ALL6 = RV + DIV
 CAP = float(cfg["initial_capital"]); SLIP = float(cfg["slippage_bps"])
 COMM = float(cfg["commission"]); BAND = float(cfg.get("rebalance_band", 0.08))
+CMIN = float(cfg.get("commission_min", 0.0)); CBPS = float(cfg.get("commission_bps", 0.0))
 
 
 def stats(s):
@@ -38,29 +40,12 @@ def stats(s):
 
 
 def main():
-    bars = {s: load_prices(s) for s in ALL6}
-    sig = {s: (moving_average_filter(bars[s]["Close"], 200) if s in RV
-               else pd.Series(1.0, index=bars[s].index)).shift(1).fillna(0.0) for s in ALL6}
-    idx = None
-    for s in ALL6:
-        idx = bars[s].index if idx is None else idx.intersection(bars[s].index)
-    idx = idx.sort_values(); idx = idx[idx >= pd.Timestamp("2006-01-01")]
+    live, fills, comm_paid = build_live_equity(ROOT, start="2006-01-01")
+    idx = live.index
 
-    broker = SimulatedBroker({s: float(bars[s]["Close"].iloc[0]) for s in ALL6},
-                             slippage_bps=SLIP, initial_cash=CAP, commission=COMM)
-    risk = RiskEngine.from_yaml(ROOT / "config" / "risk.yaml")
-    lb = LogBook(); peak = CAP; eq = []; fills = 0
-    for d in idx:
-        prices = {s: float(bars[s].loc[d, "Close"]) for s in ALL6}
-        signals = {s: float(sig[s].loc[d]) for s in ALL6}
-        res, equity, peak, _ = run_cycle(broker, risk, lb, prices, signals, 1/6, peak, rebalance_band=BAND)
-        fills += sum(1 for _, r in res if r and getattr(r, "status", None) and r.status.status == "FILLED")
-        eq.append(equity)
-    live = pd.Series(eq, index=idx)
-
-    print(f"CARTERA C en vivo (banda {BAND:.0%}, comision {COMM}, slippage {SLIP}pb)")
+    print(f"CARTERA C en vivo (banda {BAND:.0%}, comision max({CMIN}, {CBPS/100:.3f}%), slippage {SLIP}pb)")
     print(f"Periodo {idx[0].date()}..{idx[-1].date()} | operaciones totales {fills} "
-          f"(~{fills/((idx[-1]-idx[0]).days/365.25):.0f}/año) | comisiones pagadas ~{fills*COMM:,.0f}\n")
+          f"(~{fills/((idx[-1]-idx[0]).days/365.25):.0f}/año) | comisiones pagadas ~{comm_paid:,.0f}\n")
     print(f"{'periodo':18} {'CAGR':>8} {'MaxDD':>8} {'Sharpe':>7}")
     for name, a, b in [("TRAIN 2006-2018", "2006-01-01", "2018-12-31"),
                        ("TEST 2019-2026", "2019-01-01", "2026-12-31"),
